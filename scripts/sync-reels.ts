@@ -3,7 +3,9 @@
 // Each Short folder in SHORTS_DIR has a post.json with `instagram_keyword` and
 // `dm_link`. A Reel whose caption contains that Short's caption opening and its
 // keyword gets a follow-gated campaign: comment KEYWORD -> follow check -> DM
-// with a button to dm_link. Reels that ask for a keyword but match no post.json
+// with a button to dm_link. Optional `dm_goal`, `dm_message` and `dm_button` replace
+// the "full video" wording when the DM gives something else, such as the free
+// community setup (Maciej, 2026-11-20). Reels that ask for a keyword but match no post.json
 // are reported, never guessed.
 //
 // Run: set -a; . ./.env.local; set +a; npx tsx scripts/sync-reels.ts [--dry-run]
@@ -23,7 +25,15 @@ const DRY_RUN = process.argv.includes("--dry-run");
 // Only Reels from the last two weeks: older ones were handled by hand or predate this.
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
-type Short = { folder: string; keyword: string; link: string; caption: string };
+type Short = {
+  folder: string;
+  keyword: string;
+  link: string;
+  caption: string;
+  goal: string;
+  message: string;
+  button: string;
+};
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -39,6 +49,9 @@ function loadShorts(): Short[] {
       keyword: String(post.instagram_keyword).toUpperCase(),
       link: post.dm_link,
       caption: post.instagram_caption,
+      goal: post.dm_goal ?? "Send the full video",
+      message: post.dm_message ?? "Here you go {username}! The full video is below 👇",
+      button: post.dm_button ?? "Watch video",
     });
   }
   return shorts;
@@ -84,12 +97,12 @@ async function main() {
     const automation = await prisma.automation.create({
       data: {
         name: `Reel: ${short.folder}`,
-        goal: "Send the full video",
+        goal: short.goal,
         postId: m.id,
         postUrl: m.permalink ?? null,
         keywords: [short.keyword],
-        dmMessage: "Here you go {username}! The full video is below 👇",
-        linkButtonLabel: "Watch video",
+        dmMessage: short.message,
+        linkButtonLabel: short.button,
         requireFollow: true,
         followPromptMessage:
           "Hey {username}! Follow me first, then tap the button below and I'll send you the link 🙌",
